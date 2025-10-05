@@ -29,8 +29,7 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     parts: List[str]
-    provider: str = "stub"
-
+    provider: str = settings.LLM_PROVIDER
 
 
 @asynccontextmanager
@@ -41,13 +40,21 @@ async def lifespan(app: FastAPI):
         rag_enabled=settings.RAG_ENABLED,
         llm=DummyLLM(),
     )
-    yield
-    app.state.orch = None
-    app.state.hist = None
+    log.info("HistoryRepository и ChatOrchestrator инициализированы")
+    try:
+        yield
+    finally:
+        app.state.orch = None
+        app.state.hist = None
+        log.info("Сервисы OrionAgent остановлены")
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="AI Agent Core API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="AI Agent Core API",
+        version="1.0.0",
+        lifespan=lifespan,
+    )
 
     allow_origins = settings.CORS_ORIGINS or []
     app.add_middleware(
@@ -79,6 +86,16 @@ def create_app() -> FastAPI:
             "hist_initialized": bool(getattr(app.state, "hist", None)),
         }
 
+    @app.post("/v1/toggle_rag", response_model=dict)
+    def toggle_rag():
+        if not getattr(app.state, "orch", None):
+            raise HTTPException(status_code=503, detail="Orchestrator not initialized")
+        try:
+            enabled = app.state.orch.toggle_rag()
+            return {"rag_enabled": enabled}
+        except AttributeError:
+            raise HTTPException(status_code=501, detail="toggle_rag is not supported")
+
     STATIC_DIR = Path(__file__).parent / "static"
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -89,6 +106,8 @@ def create_app() -> FastAPI:
             if not index_file.exists():
                 raise HTTPException(status_code=404, detail="index.html not found")
             return FileResponse(index_file)
+    else:
+        log.warning("STATIC_DIR не найден: %s", STATIC_DIR)
 
     return app
 

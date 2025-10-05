@@ -179,6 +179,9 @@ def main() -> None:
     proc.get_all_content("chroma это", k=2)
     proc.search_documents_and_display("chroma это", k=5)
 
+    def search(self, query: str, k: int = 4) -> List[str]:
+        docs = self._db.similarity_search(query, k=k)
+        return [d.page_content for d in docs]
 
 if __name__ == "__main__":
     main()

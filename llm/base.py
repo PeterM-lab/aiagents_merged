@@ -1,6 +1,10 @@
-# llm/base.py
 from __future__ import annotations
-from typing import List, Protocol
+from abc import ABC, abstractmethod
+from typing import List
 
-class BaseLLM(Protocol):
-    def chat(self, messages: List[dict]) -> str: ...
+
+class BaseLLM(ABC):
+
+    @abstractmethod
+    def chat(self, messages: List[dict]) -> str:
+        ...
